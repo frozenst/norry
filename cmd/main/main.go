@@ -1,3 +1,5 @@
+//go:build unix
+
 package main
 
 import (
@@ -13,7 +15,7 @@ func file() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(certDir, 0o700); err != nil {
+	if err := os.MkdirAll(certDir, 0o755); err != nil {
 		return err
 	}
 
