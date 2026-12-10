@@ -17,8 +17,6 @@ func file() error {
 		return err
 	}
 
-
-	
 	pubPath := filepath.Join(certDir, "public.crt")
 	keyPath := filepath.Join(certDir, "private.key")
 
@@ -39,12 +37,19 @@ func file() error {
 	return nil
 }
 
+func checkUser(euid int) error {
+	if euid != 0 {
+		return errors.New("must be run as root")
+	}
+	return nil
+}
+
 func main() {
 	fmt.Println("start")
 
 	// checking that the file is being run as root
-	if os.Geteuid() != 0 {
-		log.Fatal("refusing to run as root")
+	if err := checkUser(os.Geteuid()); err != nil {
+		log.Fatal(err)
 	}
 	if err := file(); err != nil {
 		log.Printf("error while creating file: %v", err)
