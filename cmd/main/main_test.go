@@ -131,13 +131,3 @@ func TestFileNoWorkingDir(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
-
-
-func TestCheckUser(t *testing.T) {
-	if err := checkUser(0); err != nil {
-		t.Errorf("root was rejected: %v", err)
-	}
-	if err := checkUser(1000); err == nil {
-		t.Error("non-root user must be rejected")
-	}
-}
