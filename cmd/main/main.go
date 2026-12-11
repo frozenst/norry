@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -53,8 +54,8 @@ func main() {
 	fmt.Println("start")
 
 	if err := file(); err != nil {
-		log.Printf("error while creating file: %v", err)
-		return
+		slog.Error("failed to prepare certificate files", "err", err)
+		os.Exit(1)
 	}
 	fmt.Println("stop")
 }
