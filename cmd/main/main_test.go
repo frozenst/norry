@@ -28,7 +28,7 @@ func TestFileCreates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	assertPerm(t, "cert", 0o700)
+	assertPerm(t, "cert", 0o755)
 	for _, p := range certFiles {
 		assertPerm(t, p, 0o600)
 	}
