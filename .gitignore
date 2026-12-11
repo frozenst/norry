@@ -33,3 +33,9 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# certificates
+/cert
+*.key
+*.crt
+*.enc
