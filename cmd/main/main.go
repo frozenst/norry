@@ -40,7 +40,7 @@ func file(certPEM []byte, keyPEM []byte) error {
 	pubPath := filepath.Join(certDir, "public.crt")
 	keyPath := filepath.Join(certDir, "private.key")
 
-	f, err := os.OpenFile(pubPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := os.OpenFile(pubPath, os.O_WRONLY|os.O_CREATE, 0o644)
 	if err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func file(certPEM []byte, keyPEM []byte) error {
 		return err
 	}
 
-	k, err := os.OpenFile(keyPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	k, err := os.OpenFile(keyPath, os.O_WRONLY|os.O_CREATE, 0o600)
 	if err != nil {
 		return err
 	}
