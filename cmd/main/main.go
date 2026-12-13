@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"log"
 	"log/slog"
@@ -28,6 +29,17 @@ func init() {
 	}
 }
 
+func isEmpty(path string) (bool, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err // e.g. permission denied
+	}
+	return info.Size() == 0, nil
+}
+
 func file(certPEM []byte, keyPEM []byte) error {
 	certDir, err := filepath.Abs("cert")
 	if err != nil {
@@ -40,31 +52,28 @@ func file(certPEM []byte, keyPEM []byte) error {
 	pubPath := filepath.Join(certDir, "public.crt")
 	keyPath := filepath.Join(certDir, "private.key")
 
-	f, err := os.OpenFile(pubPath, os.O_WRONLY|os.O_CREATE, 0o644)
+	keyEmpty, err := isEmpty(keyPath)
 	if err != nil {
 		return err
 	}
-	if _, err := f.Write(certPEM); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-
-	k, err := os.OpenFile(keyPath, os.O_WRONLY|os.O_CREATE, 0o600)
+	crtEmpty, err := isEmpty(pubPath)
 	if err != nil {
 		return err
 	}
-	if _, err := k.Write(certPEM); err != nil {
-		_ = k.Close()
-		return err
+
+	// both files exist: keep the current CA
+	if !keyEmpty && !crtEmpty {
+		return nil
 	}
-	if err := k.Close(); err != nil {
-		return err
+	// only one of them exists: don't overwrite anything
+	if keyEmpty != crtEmpty {
+		return errors.New("broken CA: only one of public.crt / private.key exists")
 	}
 
-	return nil
+	if err := os.WriteFile(pubPath, certPEM, 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(keyPath, keyPEM, 0o600) // keyPEM, not certPEM
 }
 
 func genCert() ([]byte, []byte, error) {
