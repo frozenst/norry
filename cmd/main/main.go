@@ -10,9 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
-	"fmt"
 	"log"
-	"log/slog"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -40,6 +38,7 @@ func isEmpty(path string) (bool, error) {
 	return info.Size() == 0, nil
 }
 
+// not called yet
 func file(certPEM []byte, keyPEM []byte) error {
 	certDir, err := filepath.Abs("cert")
 	if err != nil {
@@ -76,6 +75,7 @@ func file(certPEM []byte, keyPEM []byte) error {
 	return os.WriteFile(keyPath, keyPEM, 0o600) // keyPEM, not certPEM
 }
 
+// not called yet
 func genCert() ([]byte, []byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -108,16 +108,16 @@ func genCert() ([]byte, []byte, error) {
 }
 
 func main() {
-	fmt.Println("start")
-	certPEM, keyPEM, err := genCert()
-	if err != nil {
-		slog.Error("failed create cert", "err", err)
-		os.Exit(1)
-	}
-	if err := file(certPEM, keyPEM); err != nil {
-		slog.Error("failed to prepare certificate files", "err", err)
-		os.Exit(1)
-	}
-
-	fmt.Println("stop")
+	// temporarily hidden due to non-use
+	//
+	/* 	certPEM, keyPEM, err := genCert()
+	   	if err != nil {
+	   		slog.Error("failed create cert", "err", err)
+	   		os.Exit(1)
+	   	}
+	   	if err := file(certPEM, keyPEM); err != nil {
+	   		slog.Error("failed to prepare certificate files", "err", err)
+	   		os.Exit(1)
+	   	}
+	*/
 }
