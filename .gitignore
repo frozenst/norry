@@ -39,3 +39,6 @@ go.work.sum
 *.key
 *.crt
 *.enc
+
+# TODO
+TODO.txt
