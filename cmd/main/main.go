@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/frozenst/norry/server"
 )
 
 // This file has "//go:build unix", but Go ignores build constraints when you
@@ -108,6 +110,7 @@ func genCert() ([]byte, []byte, error) {
 }
 
 func main() {
+	server.Start()
 	// temporarily hidden due to non-use
 	//
 	/* 	certPEM, keyPEM, err := genCert()
