@@ -8,21 +8,46 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"fmt"
+	"log/slog"
 	"math/big"
 	"os"
 	"path/filepath"
 	"time"
 )
 
-func isEmpty(path string) (bool, error) {
-	info, err := os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return true, nil
-	}
+func newDir(path string, perm os.FileMode) (string, error) {
+	slog.Debug("preparing dir", "path", path, "perm", perm)
+	dir, err := filepath.Abs(path)
 	if err != nil {
-		return false, err // e.g. permission denied
+		return "", err
 	}
-	return info.Size() == 0, nil
+	
+	slog.Debug("get info from the directory", "dir", dir)
+	i, err := os.Stat(dir)
+	
+	if errors.Is(err, os.ErrNotExist) {
+		slog.Debug("dir not found, creating", "dir", dir, "perm", perm)
+		if err := os.MkdirAll(dir, perm); err != nil {
+			return "", fmt.Errorf("create %s: %w", dir, err)
+		}
+		return dir, nil
+	}
+	
+	if err != nil {
+		return "", fmt.Errorf("stat %s: %w", dir, err)
+	}
+	if !i.IsDir() {
+		return "", fmt.Errorf("not a directory: %s", dir)
+	}
+	
+	// bits that are set on disk but not allowed by perm
+	if got := i.Mode().Perm(); got&^perm != 0 {
+		return "", fmt.Errorf("permissions too open on %s: %o, want %o (run chmod)", dir, got, perm)
+	}
+	
+	slog.Debug("dir is ok", "dir", dir, "perm", i.Mode().Perm())
+	return dir, nil
 }
 
 // not called yet
