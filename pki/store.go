@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 )
 
+// newDir ensures a directory exists at path with at most perm permissions and returns its absolute path.
 func newDir(path string, perm os.FileMode) (string, error) {
 	slog.Debug("preparing dir", "path", path, "perm", perm)
 	dir, err := filepath.Abs(path)
@@ -42,6 +43,7 @@ func newDir(path string, perm os.FileMode) (string, error) {
 	return dir, nil
 }
 
+// newFile creates an empty file at path with perm permissions if absent, or validates an existing one.
 func newFile(path string, perm os.FileMode) (string, error) {
 	slog.Debug("preparing file", "path", path, "perm", perm)
 
@@ -85,6 +87,7 @@ func newFile(path string, perm os.FileMode) (string, error) {
 	return file, nil
 }
 
+// file creates a standard certificate directory in dir and writes the certificate and key PEM files.
 func file(certPEM []byte, keyPEM []byte) error {
 	certDir, err := newDir("cert", 0o755)
 	if err != nil {
