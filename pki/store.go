@@ -3,7 +3,6 @@ package pki
 import (
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -119,17 +118,13 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 		return fmt.Errorf("set permissions on temporary file %s: %w", tmp, closeOnFailure(err))
 	}
 
-	n, err := f.Write(data)
-	if err == nil && n != len(data) {
-		err = io.ErrShortWrite
-	}
-	if err != nil {
+	if _, err := f.Write(data); err != nil {
 		return fmt.Errorf("write temporary file %s: %w", tmp, closeOnFailure(err))
 	}
 
 	slog.Debug("temporary file written",
 		"path", tmp,
-		"bytes", n,
+		"bytes", len(data),
 	)
 
 	if err := f.Sync(); err != nil {
@@ -148,7 +143,7 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 
 	slog.Debug("atomic file write completed",
 		"path", path,
-		"bytes", n,
+		"bytes", len(data),
 		"permissions", fmt.Sprintf("%04o", perm.Perm()),
 	)
 
