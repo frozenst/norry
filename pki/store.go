@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -61,56 +60,6 @@ func newDir(path string, perm os.FileMode) (string, error) {
 	)
 
 	return dir, nil
-}
-
-// newFile creates an empty file if it does not exist, or validates an existing regular file.
-func newFile(path string, perm os.FileMode) (string, error) {
-	if path == "" {
-		return "", errors.New("empty file path")
-	}
-
-	file, err := filepath.Abs(path)
-	if err != nil {
-		return "", fmt.Errorf("resolve file path %q: %w", path, err)
-	}
-
-	f, err := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
-	if err == nil {
-		if closeErr := f.Close(); closeErr != nil {
-			return "", fmt.Errorf("close file %s: %w", file, closeErr)
-		}
-
-		slog.Debug("file created",
-			"path", file,
-			"permissions", fmt.Sprintf("%04o", perm.Perm()),
-		)
-
-		return file, nil
-	}
-
-	if !errors.Is(err, fs.ErrExist) {
-		return "", fmt.Errorf("create file %s: %w", file, err)
-	}
-
-	info, err := os.Lstat(file)
-	if err != nil {
-		return "", fmt.Errorf("inspect file %s: %w", file, err)
-	}
-
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("not a regular file: %s", file)
-	}
-
-	if err := checkPerm(file, info.Mode(), perm); err != nil {
-		return "", err
-	}
-
-	slog.Debug("using existing file",
-		"path", file,
-		"permissions", fmt.Sprintf("%04o", info.Mode().Perm()),
-	)
-
-	return file, nil
 }
 
 // writeFileAtomic writes data to a temporary file and renames it to the target path.
