@@ -8,105 +8,181 @@ import (
 	"path/filepath"
 )
 
-// newDir ensures a directory exists at path with at most perm permissions and returns its absolute path.
+// checkPerm verifies that the actual permissions do not exceed the allowed permissions.
+func checkPerm(path string, got, want os.FileMode) error {
+	got = got.Perm()
+	want = want.Perm()
+
+	if got&^want != 0 {
+		return fmt.Errorf(
+			"permissions too open on %s: got %04o, want at most %04o",
+			path, got, want,
+		)
+	}
+
+	return nil
+}
+
+// newDir ensures that a directory exists and validates its type and permissions.
 func newDir(path string, perm os.FileMode) (string, error) {
-	slog.Debug("preparing dir", "path", path, "perm", perm)
+	if path == "" {
+		return "", errors.New("empty directory path")
+	}
+
 	dir, err := filepath.Abs(path)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("resolve directory path %q: %w", path, err)
 	}
 
-	slog.Debug("get info from the directory", "dir", dir)
-	i, err := os.Stat(dir)
+	slog.Debug("resolved directory path", "path", dir)
 
-	if errors.Is(err, os.ErrNotExist) {
-		slog.Debug("dir not found, creating", "dir", dir, "perm", perm)
-		if err := os.MkdirAll(dir, perm); err != nil {
-			return "", fmt.Errorf("create %s: %w", dir, err)
-		}
-		return dir, nil
+	if err := os.MkdirAll(dir, perm); err != nil {
+		return "", fmt.Errorf("create directory %s: %w", dir, err)
 	}
 
+	info, err := os.Lstat(dir)
 	if err != nil {
-		return "", fmt.Errorf("stat %s: %w", dir, err)
+		return "", fmt.Errorf("inspect directory %s: %w", dir, err)
 	}
-	if !i.IsDir() {
+
+	if !info.IsDir() {
 		return "", fmt.Errorf("not a directory: %s", dir)
 	}
 
-	// bits that are set on disk but not allowed by perm
-	if got := i.Mode().Perm(); got&^perm != 0 {
-		return "", fmt.Errorf("permissions too open on %s: %o, want %o (run chmod)", dir, got, perm)
-	}
-
-	slog.Debug("dir is ok", "dir", dir, "perm", i.Mode().Perm())
-	return dir, nil
-}
-
-// newFile creates an empty file at path with perm permissions if absent, or validates an existing one.
-func newFile(path string, perm os.FileMode) (string, error) {
-	slog.Debug("preparing file", "path", path, "perm", perm)
-
-	file, err := filepath.Abs(path)
-	if err != nil {
+	if err := checkPerm(dir, info.Mode(), perm); err != nil {
 		return "", err
 	}
 
-	slog.Debug("get info from the file", "file", file)
-	i, err := os.Stat(file)
+	slog.Debug("directory is ready",
+		"path", dir,
+		"permissions", fmt.Sprintf("%04o", info.Mode().Perm()),
+	)
 
-	if errors.Is(err, os.ErrNotExist) {
-		slog.Debug("file not found, creating", "file", file, "perm", perm)
-
-		f, err := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
-		if err != nil {
-			return "", fmt.Errorf("create %s: %w", file, err)
-		}
-
-		if err := f.Close(); err != nil {
-			return "", fmt.Errorf("close %s: %w", file, err)
-		}
-
-		return file, nil
-	}
-
-	if err != nil {
-		return "", fmt.Errorf("stat %s: %w", file, err)
-	}
-
-	if i.IsDir() {
-		return "", fmt.Errorf("not a file: %s", file)
-	}
-
-	// bits that are set on disk but not allowed by perm
-	if got := i.Mode().Perm(); got&^perm != 0 {
-		return "", fmt.Errorf("permissions too open on %s: %o, want %o (run chmod)", file, got, perm)
-	}
-
-	slog.Debug("file is ok", "file", file, "perm", i.Mode().Perm())
-	return file, nil
+	return dir, nil
 }
 
-// file creates a standard certificate directory in dir and writes the certificate and key PEM files.
-func file(certPEM []byte, keyPEM []byte) error {
-	certDir, err := newDir("cert", 0o755)
+// writeFileAtomic writes data to a temporary file and renames it to the target path.
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	if path == "" {
+		return errors.New("empty file path")
+	}
+
+	dir := filepath.Dir(path)
+	base := filepath.Base(path)
+
+	targetInfo, err := os.Lstat(path)
+	if err == nil {
+		if !targetInfo.Mode().IsRegular() {
+			return fmt.Errorf("target is not a regular file: %s", path)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect target file %s: %w", path, err)
+	}
+
+	f, err := os.CreateTemp(dir, "."+base+".tmp-*")
 	if err != nil {
-		return err
+		return fmt.Errorf("create temporary file in %s: %w", dir, err)
+	}
+
+	tmp := f.Name()
+
+	slog.Debug("temporary file created", "path", tmp)
+
+	renamed := false
+	defer func() {
+		if renamed {
+			return
+		}
+
+		if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("failed to remove temporary file",
+				"path", tmp,
+				"error", err,
+			)
+		}
+	}()
+
+	closeOnFailure := func(cause error) error {
+		if closeErr := f.Close(); closeErr != nil {
+			slog.Warn("failed to close temporary file",
+				"path", tmp,
+				"error", closeErr,
+			)
+			return errors.Join(cause, fmt.Errorf("close temporary file: %w", closeErr))
+		}
+
+		return cause
+	}
+
+	if err := f.Chmod(perm.Perm()); err != nil {
+		return fmt.Errorf("set permissions on temporary file %s: %w", tmp, closeOnFailure(err))
+	}
+
+	if _, err := f.Write(data); err != nil {
+		return fmt.Errorf("write temporary file %s: %w", tmp, closeOnFailure(err))
+	}
+
+	slog.Debug("temporary file written",
+		"path", tmp,
+		"bytes", len(data),
+	)
+
+	if err := f.Sync(); err != nil {
+		return fmt.Errorf("sync temporary file %s: %w", tmp, closeOnFailure(err))
+	}
+
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close temporary file %s: %w", tmp, err)
+	}
+
+	if err := os.Rename(tmp, path); err != nil {
+		return fmt.Errorf("replace %s: %w", path, err)
+	}
+
+	renamed = true
+
+	slog.Debug("atomic file write completed",
+		"path", path,
+		"bytes", len(data),
+		"permissions", fmt.Sprintf("%04o", perm.Perm()),
+	)
+
+	return nil
+}
+
+// file creates a certificate directory and saves the certificate and private key.
+func file(dir string, certPEM, keyPEM []byte) error {
+	if len(certPEM) == 0 {
+		return errors.New("empty certificate")
+	}
+	if len(keyPEM) == 0 {
+		return errors.New("empty private key")
+	}
+
+	certDir, err := newDir(dir, 0o755)
+	if err != nil {
+		return fmt.Errorf("prepare certificate directory: %w", err)
 	}
 
 	pubPath := filepath.Join(certDir, "public.crt")
 	keyPath := filepath.Join(certDir, "private.key")
 
-	if _, err := newFile(keyPath, 0o600); err != nil {
-		return err
+	slog.Debug("saving certificate files",
+		"certificate_path", pubPath,
+		"private_key_path", keyPath,
+	)
+
+	// Write the private key first and the certificate last.
+	// This orders the updates but does not make the pair transactional.
+	if err := writeFileAtomic(keyPath, keyPEM, 0o600); err != nil {
+		return fmt.Errorf("save private key: %w", err)
 	}
 
-	if _, err := newFile(pubPath, 0o644); err != nil {
-		return err
+	if err := writeFileAtomic(pubPath, certPEM, 0o644); err != nil {
+		return fmt.Errorf("save certificate: %w", err)
 	}
 
-	if err := os.WriteFile(pubPath, certPEM, 0o644); err != nil {
-		return err
-	}
-	return os.WriteFile(keyPath, keyPEM, 0o600) // keyPEM, not certPEM
+	slog.Debug("certificate files saved", "directory", certDir)
+
+	return nil
 }
