@@ -3,7 +3,6 @@ FROM golang:1.27.5-alpine AS builder
 WORKDIR /app
 
 COPY go.mod go.sum ./
-
 RUN go mod download
 
 COPY . .
@@ -16,6 +15,12 @@ FROM alpine:latest
 WORKDIR /app
 
 COPY --from=builder /app/app .
+
+ENV NORRY_DATA_DIR=/var/lib/norry
+
+RUN mkdir -p /var/lib/norry
+
+VOLUME ["/var/lib/norry"]
 
 EXPOSE 8443
 
