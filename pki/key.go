@@ -38,7 +38,7 @@ func returnMainDir() (string, error) {
 	return dataDir, nil
 }
 
-// newSerial Generates a certificate serial number/
+// newSerial Generates a certificate serial number.
 func newSerial() *big.Int {
 	// random 128-bit number
 	n, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
