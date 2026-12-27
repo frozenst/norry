@@ -11,7 +11,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"math/big"
 	"os"
@@ -39,13 +38,13 @@ func returnMainDir() (string, error) {
 }
 
 // newSerial Generates a certificate serial number.
-func newSerial() *big.Int {
+func newSerial() (*big.Int, error) {
 	// random 128-bit number
 	n, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
 	if err != nil {
-		log.Fatal(err)
+		return nil, fmt.Errorf("generate serial number: %w", err)
 	}
-	return n
+	return n, nil
 }
 
 // rootCert Сreates the root certificate once and saves it to <data dir>/cert/root.
@@ -74,9 +73,12 @@ func rootCert() error {
 	if err != nil {
 		return fmt.Errorf("generate root key: %w", err)
 	}
-
+	serial, err := newSerial()
+	if err != nil {
+		return err
+	}
 	tmpl := &x509.Certificate{
-		SerialNumber: newSerial(),
+		SerialNumber: serial,
 		Subject:      pkix.Name{CommonName: "norry Root CA"},
 		NotBefore:    time.Now().Add(-5 * time.Minute),
 		NotAfter:     time.Now().AddDate(10, 0, 0),
