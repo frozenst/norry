@@ -91,5 +91,5 @@ func rootCert() error {
 	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
 
-	return file(dir, certPEM, keyPEM)
+	return saveCertAndKey(dir, certPEM, keyPEM)
 }

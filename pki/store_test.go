@@ -23,7 +23,7 @@ func TestFile(t *testing.T) {
 	t.Run("saves both files", func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "root")
 
-		require.NoError(t, file(dir, cert, key))
+		require.NoError(t, saveCertAndKey(dir, cert, key))
 
 		for name, want := range map[string]os.FileMode{"public.crt": 0o644, "private.key": 0o600} {
 			info, err := os.Stat(filepath.Join(dir, name))
@@ -33,12 +33,12 @@ func TestFile(t *testing.T) {
 	})
 
 	t.Run("empty input", func(t *testing.T) {
-		assert.ErrorContains(t, file(t.TempDir(), nil, key), "empty certificate")
-		assert.ErrorContains(t, file(t.TempDir(), cert, nil), "empty private key")
+		assert.ErrorContains(t, saveCertAndKey(t.TempDir(), nil, key), "empty certificate")
+		assert.ErrorContains(t, saveCertAndKey(t.TempDir(), cert, nil), "empty private key")
 	})
 
 	t.Run("bad directory", func(t *testing.T) {
-		err := file(makeFile(t), cert, key)
+		err := saveCertAndKey(makeFile(t), cert, key)
 		assert.ErrorContains(t, err, "prepare certificate directory")
 	})
 
@@ -51,7 +51,7 @@ func TestFile(t *testing.T) {
 			require.NoError(t, os.Chmod(dir, 0o755))
 			require.NoError(t, os.Mkdir(filepath.Join(dir, name), 0o755))
 
-			assert.ErrorContains(t, file(dir, cert, key), want)
+			assert.ErrorContains(t, saveCertAndKey(dir, cert, key), want)
 		})
 	}
 }

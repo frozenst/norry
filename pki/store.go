@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 )
 
-// file creates a certificate directory and saves the certificate and private key.
-func file(dir string, certPEM, keyPEM []byte) error {
+// saveCertAndKey creates a certificate directory and saves the certificate and private key.
+func saveCertAndKey(dir string, certPEM, keyPEM []byte) error {
 	if len(certPEM) == 0 {
 		return errors.New("empty certificate")
 	}
