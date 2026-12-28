@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 )
 
@@ -42,4 +43,23 @@ func file(dir string, certPEM, keyPEM []byte) error {
 	slog.Debug("certificate files saved", "directory", certDir)
 
 	return nil
+}
+
+// returnMainDir Returns the directory mounted by Docker.
+func returnMainDir() (string, error) {
+	dataDir := os.Getenv("NORRY_DATA_DIR")
+
+	if dataDir == "" {
+		return "", fmt.Errorf("NORRY_DATA_DIR is not set")
+	}
+
+	dataDir, err := filepath.Abs(dataDir)
+
+	slog.Debug("resolved directory path", "path", dataDir)
+
+	if err != nil {
+		return "", fmt.Errorf("resolve data directory: %w", err)
+	}
+
+	return dataDir, nil
 }
